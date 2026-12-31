@@ -686,3 +686,27 @@ test_that("direct rdbw2d calls remain self-contained under complete-case filteri
   expect_equal(raw$mseconsts, clean$mseconsts, tolerance = 1e-10, ignore_attr = TRUE)
   expect_equal(raw$opt$N, sum(keep))
 })
+
+test_that("separate fuzzy standard errors use the bandwidths enlarged by bwcheck", {
+  dat <- make_regression_data(seed = 20261231)
+  fit <- function(fitmethod, h) {
+    suppressWarnings(rd2d(
+      dat$y.fuzzy, dat$x, dat$z, dat$b, h = h, fuzzy = dat$fuzzy,
+      vce = "hc0", masspoints = "off", bwcheck = 40, fitmethod = fitmethod,
+      params.cov = c("main", "itt", "fs")
+    ))
+  }
+
+  # With hc0 and no clusters both methods have the same variance. The two h are
+  # below the enlarged bandwidths, so they must not matter.
+  joint <- fit("joint", 0.5)
+  for (h in c(0.3, 0.5)) {
+    separate <- fit("separate", h)
+    expect_equal(separate$main$estimate.p, joint$main$estimate.p, tolerance = 1e-10)
+    expect_equal(separate$main$std.err.p, joint$main$std.err.p, tolerance = 1e-10)
+    expect_equal(separate$main$std.err.q, joint$main$std.err.q, tolerance = 1e-10)
+    expect_equal(separate$params.cov, joint$params.cov, tolerance = 1e-10)
+    expect_equal(sqrt(diag(separate$params.cov$main)), separate$main$std.err.q,
+                 tolerance = 1e-10, ignore_attr = TRUE)
+  }
+})
