@@ -710,3 +710,42 @@ test_that("separate fuzzy standard errors use the bandwidths enlarged by bwcheck
                  tolerance = 1e-10, ignore_attr = TRUE)
   }
 })
+
+test_that("radial kernels use the supplied bandwidths in estimates and standard errors", {
+  dat <- make_regression_data(seed = 20261232)
+  deriv.cases <- list(c(0, 0), c(1, 0), c(0, 1))
+  h.cases <- list(c(1.4, 1.4), c(1.2, 1.7))
+
+  # Independent reference: weighted least squares on each side with hc0.
+  reference <- function(ev, h, column) {
+    side <- function(s) {
+      u <- sweep(dat$x[dat$z == s, ], 2, ev)
+      w <- pmax(1 - sqrt((u[, 1] / h[1])^2 + (u[, 2] / h[2])^2), 0)
+      R <- cbind(1, u)
+      y <- dat$y[dat$z == s]
+      bread <- solve(crossprod(R, w * R))
+      beta <- bread %*% crossprod(R, w * y)
+      scores <- R * as.numeric(w * (y - R %*% beta))
+      c(beta[column], (bread %*% crossprod(scores) %*% bread)[column, column],
+        sum(w > 0))
+    }
+    a <- side(0)
+    b <- side(1)
+    c(b[1] - a[1], sqrt(a[2] + b[2]), a[3], b[3])
+  }
+
+  for (h in h.cases) for (j in seq_along(deriv.cases)) {
+    for (fitmethod in c("joint", "separate")) {
+      fit <- suppressWarnings(rd2d(
+        dat$y, dat$x, dat$z, dat$b, h = matrix(rep(c(h, h), each = nrow(dat$b)), ncol = 4),
+        deriv = deriv.cases[[j]], p = 1, kernel_type = "rad", vce = "hc0",
+        masspoints = "off", bwcheck = NULL, fitmethod = fitmethod
+      ))$main
+      expected <- t(apply(dat$b, 1, reference, h = h, column = j))
+      expect_equal(
+        as.matrix(fit[, c("estimate.p", "std.err.p", "N.Co", "N.Tr")]),
+        expected, tolerance = 1e-8, ignore_attr = TRUE
+      )
+    }
+  }
+})

@@ -244,14 +244,7 @@ rdbw2d_rot <- function(x,kernel.type, M){
 ###### Bandwidth Selection using Global Fit for Higher Order Derivatives #######
 
 rdbw2d_effective_weights <- function(dat, h, kernel, kernel_type) {
-  h <- rd2d_h_normalize(h, kernel_type)
-  if (kernel_type == "prod") {
-    kernel_weight(dat$x.1 / h[1], kernel) *
-      kernel_weight(dat$x.2 / h[2], kernel) /
-      (h[1] * h[2])
-  } else {
-    kernel_weight(dat$distance / h, kernel) / h^2
-  }
+  rd2d_kernel_weights(dat, h, kernel, kernel_type)
 }
 
 rdbw2d_joint_effective_info <- function(dat.0, dat.1, h.0, h.1,
@@ -1789,17 +1782,13 @@ rd2d_leverage <- function(sqrtw_R, invG) {
   rowSums((sqrtw_R %*% invG) * sqrtw_R)
 }
 
-rd2d_h_normalize <- function(h, kernel_type) {
+rd2d_h_normalize <- function(h) {
   h <- if (is.data.frame(h)) {
     unlist(h, use.names = FALSE)
   } else {
     as.numeric(h)
   }
-  if (kernel_type == "prod") {
-    if (length(h) == 1) h <- c(h, h)
-  } else {
-    if (length(h) == 2) h <- sqrt(h[1]^2 + h[2]^2)
-  }
+  if (length(h) == 1) h <- c(h, h)
   h
 }
 
@@ -1812,13 +1801,18 @@ rd2d_hxy <- function(h) {
 }
 
 rd2d_kernel_weights <- function(dat, h, kernel, kernel_type) {
+  h <- rd2d_h_normalize(h)
   if (kernel_type == "prod") {
-    kernel_weight(dat$x.1 / c(h[1]), kernel) *
-      kernel_weight(dat$x.2 / c(h[2]), kernel) /
-      c(h[1] * h[2])
+    w <- kernel_weight(dat$x.1 / h[1], kernel) *
+      kernel_weight(dat$x.2 / h[2], kernel)
+  } else if (h[1] == h[2]) {
+    # bwcheck sets h to the distance of an observation. Dividing that distance by h
+    # gives exactly 1, so the observation stays at the edge of the window.
+    w <- kernel_weight(sqrt(dat$x.1^2 + dat$x.2^2) / h[1], kernel)
   } else {
-    kernel_weight(dat$distance / c(h), kernel) / c(h^2)
+    w <- kernel_weight(sqrt((dat$x.1 / h[1])^2 + (dat$x.2 / h[2])^2), kernel)
   }
+  w / (h[1] * h[2])
 }
 
 rd2d_extract_outcomes <- function(dat, outcomes, ind, n = NULL) {
@@ -1840,16 +1834,11 @@ rd2d_extract_outcomes <- function(dat, outcomes, ind, n = NULL) {
 
 rd2d_local_design <- function(dat, h, p, kernel, kernel_type, cluster = NULL,
                               outcomes = "y") {
-  h <- rd2d_h_normalize(h, kernel_type)
+  h <- rd2d_h_normalize(h)
   h.xy <- rd2d_hxy(h)
   x.1 <- dat$x.1
   x.2 <- dat$x.2
-  if (kernel_type == "prod") {
-    w <- kernel_weight(x.1 / h[1], kernel) *
-      kernel_weight(x.2 / h[2], kernel) / (h[1] * h[2])
-  } else {
-    w <- kernel_weight(dat$distance / h, kernel) / h^2
-  }
+  w <- rd2d_kernel_weights(dat, h, kernel, kernel_type)
   ind <- as.logical(w > 0)
   ew <- w[ind]
   sqrt.ew <- sqrt(ew)
