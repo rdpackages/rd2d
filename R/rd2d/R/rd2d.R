@@ -49,7 +49,9 @@
 #' \code{"epanechnikov"} (Epanechnikov), \code{"uni"} or \code{"uniform"}
 #' (uniform), and \code{"gau"} or \code{"gaussian"} (Gaussian).
 #' @param kernel_type Kernel structure. Either \code{"prod"} for product
-#' kernels (default) or \code{"rad"} for radial kernels.
+#' kernels (default) or \code{"rad"} for radial kernels. The radial kernel
+#' uses the Euclidean distance from the evaluation point after dividing
+#' each coordinate difference by its bandwidth.
 #' @param vce Variance-covariance estimation method. Options are:
 #' \itemize{
 #' \item \code{"hc0"}: heteroskedasticity-robust plug-in residual variance
@@ -135,7 +137,8 @@
 #' selector.
 #' @param bwcheck If a positive integer is provided, the preliminary bandwidth
 #' used in the calculations is enlarged so that at least \code{bwcheck} unique
-#' observations are used. Default is \code{50 + p + 1}.
+#' observations are used. Standard errors and stored covariances use the
+#' bandwidths from the corresponding fits. Default is \code{50 + p + 1}.
 #' @param scaleregul Scaling factor for the regularization term in bandwidth
 #' selection. Default is 3.
 #' @param scalebiascrct Scaling factor used for bias correction based on higher

@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-31
+
+### R 1.0.1
+
+- Use the fitted bandwidths after `bwcheck` in separate fuzzy standard
+  errors and in stored sharp and fuzzy covariance matrices.
+- Scale each coordinate by its bandwidth in radial kernel weights.
+- Add regression tests for both corrections. Thanks to Bryce Wang for
+  [PR #10](https://github.com/rdpackages/rd2d/pull/10).
+
 ## 2026-07-08
 
 ### Stata Bug Fixes

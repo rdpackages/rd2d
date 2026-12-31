@@ -687,6 +687,22 @@ test_that("direct rdbw2d calls remain self-contained under complete-case filteri
   expect_equal(raw$opt$N, sum(keep))
 })
 
+test_that("separate sharp covariances use the bandwidths enlarged by bwcheck", {
+  dat <- make_regression_data(seed = 20261231)
+  fit <- function(fitmethod) {
+    suppressWarnings(rd2d(
+      dat$y, dat$x, dat$z, dat$b, h = 0.5, vce = "hc0", masspoints = "off",
+      bwcheck = 40, fitmethod = fitmethod, params.cov = "main"
+    ))
+  }
+
+  separate <- fit("separate")
+  joint <- fit("joint")
+  expect_equal(separate$params.cov$main, joint$params.cov$main, tolerance = 1e-10)
+  expect_equal(sqrt(diag(separate$params.cov$main)), separate$main$std.err.q,
+               tolerance = 1e-10, ignore_attr = TRUE)
+})
+
 test_that("separate fuzzy standard errors use the bandwidths enlarged by bwcheck", {
   dat <- make_regression_data(seed = 20261231)
   fit <- function(fitmethod, h) {
