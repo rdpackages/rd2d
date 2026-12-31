@@ -1,3 +1,16 @@
+# rd2d 1.0.1
+
+- With `fitmethod = "separate"`, `rd2d()` now uses the bandwidths enlarged
+  by `bwcheck` for fuzzy standard errors and for stored covariance matrices
+  in sharp and fuzzy designs. This can change inference when the bandwidths
+  increase.
+- With `kernel_type = "rad"`, `rd2d()` now divides each coordinate difference
+  by its own bandwidth before computing the radial distance. Previously,
+  two equal bandwidths of size `h` gave a radius of `sqrt(2) * h`. Radial
+  estimates, effective sample sizes and standard errors can change.
+- The default joint fit with product kernels and the distance-based methods
+  are unchanged. Thanks to Bryce Wang for both fixes and regression tests.
+
 # rd2d 1.0.0
 
 - Adds `fitmethod = c("joint", "separate")` to `rd2d()`, `rdbw2d()`,

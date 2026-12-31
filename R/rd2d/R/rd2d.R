@@ -49,7 +49,9 @@
 #' \code{"epanechnikov"} (Epanechnikov), \code{"uni"} or \code{"uniform"}
 #' (uniform), and \code{"gau"} or \code{"gaussian"} (Gaussian).
 #' @param kernel_type Kernel structure. Either \code{"prod"} for product
-#' kernels (default) or \code{"rad"} for radial kernels.
+#' kernels (default) or \code{"rad"} for radial kernels. The radial kernel
+#' uses the Euclidean distance from the evaluation point after dividing
+#' each coordinate difference by its bandwidth.
 #' @param vce Variance-covariance estimation method. Options are:
 #' \itemize{
 #' \item \code{"hc0"}: heteroskedasticity-robust plug-in residual variance
@@ -135,7 +137,8 @@
 #' selector.
 #' @param bwcheck If a positive integer is provided, the preliminary bandwidth
 #' used in the calculations is enlarged so that at least \code{bwcheck} unique
-#' observations are used. Default is \code{50 + p + 1}.
+#' observations are used. Standard errors and stored covariances use the
+#' bandwidths from the corresponding fits. Default is \code{50 + p + 1}.
 #' @param scaleregul Scaling factor for the regularization term in bandwidth
 #' selection. Default is 3.
 #' @param scalebiascrct Scaling factor used for bias correction based on higher
@@ -917,8 +920,10 @@ rd2d <- function(Y, X, assignment, b, h = NULL, deriv = c(0,0), tangvec = NULL,
         rdfit.fs.q$se.1 <- sqrt(pmax(diag(cov.q.fuzzy$fs.1), 0))
       }
     } else {
+      # Use the bandwidths of the fit, which bwcheck may have changed.
       se.hat.p <- rdbw2d_se_fuzzy(
-        dat, eval, e_deriv, deriv, p, hgrid, hgrid.1,
+        dat, eval, e_deriv, deriv, p,
+        cbind(h.01.p, h.02.p), cbind(h.11.p, h.12.p),
         kernel, kernel_type, vce, cluster, tau.itt.p, tau.fs.p,
         se.itt.p, se.fs.p,
         denom.tol = denom.tol, fitmethod = fitmethod, cov.names = cov.names
@@ -927,7 +932,8 @@ rd2d <- function(Y, X, assignment, b, h = NULL, deriv = c(0,0), tangvec = NULL,
         se.hat.q <- se.hat.p
       } else {
         se.hat.q <- rdbw2d_se_fuzzy(
-          dat, eval, e_deriv.q, deriv, q, hgrid, hgrid.1,
+          dat, eval, e_deriv.q, deriv, q,
+          cbind(h.01.q, h.02.q), cbind(h.11.q, h.12.q),
           kernel, kernel_type, vce, cluster, tau.itt.q, tau.fs.q,
           se.itt.q, se.fs.q,
           denom.tol = denom.tol, fitmethod = fitmethod, cov.names = cov.names
@@ -957,12 +963,8 @@ rd2d <- function(Y, X, assignment, b, h = NULL, deriv = c(0,0), tangvec = NULL,
 
   # Covariance matrices are optional and stored only for later summary() use.
 
-  hgrid.cov <- hgrid
-  hgrid.1.cov <- hgrid.1
-  if (fitmethod == "joint" || !is.null(cov.names)) {
-    hgrid.cov <- cbind(h.01.q, h.02.q)
-    hgrid.1.cov <- cbind(h.11.q, h.12.q)
-  }
+  hgrid.cov <- cbind(h.01.q, h.02.q)
+  hgrid.1.cov <- cbind(h.11.q, h.12.q)
 
   cov.tables <- list()
   if (!is.fuzzy) {

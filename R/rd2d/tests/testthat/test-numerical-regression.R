@@ -686,3 +686,82 @@ test_that("direct rdbw2d calls remain self-contained under complete-case filteri
   expect_equal(raw$mseconsts, clean$mseconsts, tolerance = 1e-10, ignore_attr = TRUE)
   expect_equal(raw$opt$N, sum(keep))
 })
+
+test_that("separate sharp covariances use the bandwidths enlarged by bwcheck", {
+  dat <- make_regression_data(seed = 20261231)
+  fit <- function(fitmethod) {
+    suppressWarnings(rd2d(
+      dat$y, dat$x, dat$z, dat$b, h = 0.5, vce = "hc0", masspoints = "off",
+      bwcheck = 40, fitmethod = fitmethod, params.cov = "main"
+    ))
+  }
+
+  separate <- fit("separate")
+  joint <- fit("joint")
+  expect_equal(separate$params.cov$main, joint$params.cov$main, tolerance = 1e-10)
+  expect_equal(sqrt(diag(separate$params.cov$main)), separate$main$std.err.q,
+               tolerance = 1e-10, ignore_attr = TRUE)
+})
+
+test_that("separate fuzzy standard errors use the bandwidths enlarged by bwcheck", {
+  dat <- make_regression_data(seed = 20261231)
+  fit <- function(fitmethod, h) {
+    suppressWarnings(rd2d(
+      dat$y.fuzzy, dat$x, dat$z, dat$b, h = h, fuzzy = dat$fuzzy,
+      vce = "hc0", masspoints = "off", bwcheck = 40, fitmethod = fitmethod,
+      params.cov = c("main", "itt", "fs")
+    ))
+  }
+
+  # With hc0 and no clusters both methods have the same variance. The two h are
+  # below the enlarged bandwidths, so they must not matter.
+  joint <- fit("joint", 0.5)
+  for (h in c(0.3, 0.5)) {
+    separate <- fit("separate", h)
+    expect_equal(separate$main$estimate.p, joint$main$estimate.p, tolerance = 1e-10)
+    expect_equal(separate$main$std.err.p, joint$main$std.err.p, tolerance = 1e-10)
+    expect_equal(separate$main$std.err.q, joint$main$std.err.q, tolerance = 1e-10)
+    expect_equal(separate$params.cov, joint$params.cov, tolerance = 1e-10)
+    expect_equal(sqrt(diag(separate$params.cov$main)), separate$main$std.err.q,
+                 tolerance = 1e-10, ignore_attr = TRUE)
+  }
+})
+
+test_that("radial kernels use the supplied bandwidths in estimates and standard errors", {
+  dat <- make_regression_data(seed = 20261232)
+  deriv.cases <- list(c(0, 0), c(1, 0), c(0, 1))
+  h.cases <- list(c(1.4, 1.4), c(1.2, 1.7))
+
+  # Independent reference: weighted least squares on each side with hc0.
+  reference <- function(ev, h, column) {
+    side <- function(s) {
+      u <- sweep(dat$x[dat$z == s, ], 2, ev)
+      w <- pmax(1 - sqrt((u[, 1] / h[1])^2 + (u[, 2] / h[2])^2), 0)
+      R <- cbind(1, u)
+      y <- dat$y[dat$z == s]
+      bread <- solve(crossprod(R, w * R))
+      beta <- bread %*% crossprod(R, w * y)
+      scores <- R * as.numeric(w * (y - R %*% beta))
+      c(beta[column], (bread %*% crossprod(scores) %*% bread)[column, column],
+        sum(w > 0))
+    }
+    a <- side(0)
+    b <- side(1)
+    c(b[1] - a[1], sqrt(a[2] + b[2]), a[3], b[3])
+  }
+
+  for (h in h.cases) for (j in seq_along(deriv.cases)) {
+    for (fitmethod in c("joint", "separate")) {
+      fit <- suppressWarnings(rd2d(
+        dat$y, dat$x, dat$z, dat$b, h = matrix(rep(c(h, h), each = nrow(dat$b)), ncol = 4),
+        deriv = deriv.cases[[j]], p = 1, kernel_type = "rad", vce = "hc0",
+        masspoints = "off", bwcheck = NULL, fitmethod = fitmethod
+      ))$main
+      expected <- t(apply(dat$b, 1, reference, h = h, column = j))
+      expect_equal(
+        as.matrix(fit[, c("estimate.p", "std.err.p", "N.Co", "N.Tr")]),
+        expected, tolerance = 1e-8, ignore_attr = TRUE
+      )
+    }
+  }
+})
